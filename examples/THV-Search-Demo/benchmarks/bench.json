@@ -1,0 +1,99 @@
+{
+  "python": "3.12.16",
+  "sqlite": "3.55.0",
+  "platform": "Linux",
+  "warmup_per_query": 1,
+  "runs_per_query": 20,
+  "queries": [
+    {
+      "hard_filter_count": 44,
+      "fts_candidate_count": 44,
+      "match_count": 21,
+      "returned": 5,
+      "name": "夜街",
+      "search": {
+        "median_ms": 20.05,
+        "p95_ms": 33.31
+      },
+      "cli": {
+        "median_ms": 105.45,
+        "p95_ms": 176.03
+      }
+    },
+    {
+      "hard_filter_count": 44,
+      "fts_candidate_count": 44,
+      "match_count": 18,
+      "returned": 5,
+      "name": "夜街排除军装",
+      "search": {
+        "median_ms": 21.13,
+        "p95_ms": 34.62
+      },
+      "cli": {
+        "median_ms": 90.66,
+        "p95_ms": 201.75
+      }
+    },
+    {
+      "hard_filter_count": 1002,
+      "fts_candidate_count": 20,
+      "match_count": 20,
+      "returned": 5,
+      "name": "转发麦克风",
+      "search": {
+        "median_ms": 31.66,
+        "p95_ms": 38.68
+      },
+      "cli": {
+        "median_ms": 96.43,
+        "p95_ms": 114.49
+      }
+    },
+    {
+      "hard_filter_count": 59,
+      "fts_candidate_count": 59,
+      "match_count": 12,
+      "returned": 5,
+      "name": "早安自拍",
+      "search": {
+        "median_ms": 20.86,
+        "p95_ms": 35.81
+      },
+      "cli": {
+        "median_ms": 96.88,
+        "p95_ms": 173.17
+      }
+    },
+    {
+      "hard_filter_count": 0,
+      "fts_candidate_count": 0,
+      "match_count": 0,
+      "returned": 0,
+      "name": "随拍要求他拍",
+      "search": {
+        "median_ms": 1.86,
+        "p95_ms": 6.56
+      },
+      "cli": {
+        "median_ms": 78.78,
+        "p95_ms": 133.74
+      }
+    },
+    {
+      "hard_filter_count": 1608,
+      "fts_candidate_count": 0,
+      "match_count": 0,
+      "returned": 0,
+      "name": "不存在的地点",
+      "search": {
+        "median_ms": 20.81,
+        "p95_ms": 37.05
+      },
+      "cli": {
+        "median_ms": 92.4,
+        "p95_ms": 123.61
+      }
+    }
+  ]
+}

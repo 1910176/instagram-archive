@@ -1,0 +1,20 @@
+{
+  "runs_per_mode": 30,
+  "warmup_per_mode": 1,
+  "query": [
+    "--channel",
+    "私聊转发",
+    "--q",
+    "麦克风"
+  ],
+  "matches": 20,
+  "same_top5": true,
+  "off": {
+    "median_ms": 92.76,
+    "p95_ms": 131.35
+  },
+  "on": {
+    "median_ms": 30.06,
+    "p95_ms": 47.37
+  }
+}
