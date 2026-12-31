@@ -1,0 +1,12 @@
+[
+  {
+    "name": "THV-10.zip",
+    "bytes": 5703685,
+    "sha256": "e6667265bb7ba7a1097109b079e8f152aa58f24c2922de69dbd31625071b1aea"
+  },
+  {
+    "name": "THV-10.verify.json",
+    "bytes": 4992,
+    "sha256": "abdfe3484b065b44bd0fcd79f9c77b80d9cba22e65a88d27f1a661b37cc34b66"
+  }
+]
