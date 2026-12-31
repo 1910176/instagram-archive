@@ -382,5 +382,6 @@
     }
   ],
   "row_count": 12,
+  "expected_batches": ["DEMO-01"],
   "pagination_complete": true
 }

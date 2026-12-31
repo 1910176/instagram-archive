@@ -1,9 +1,9 @@
 """Offline test using synthetic posts only."""
 from pathlib import Path
-import sys, tempfile, socket, sqlite3, zipfile, hashlib, importlib.util, shutil, json
+import unittest, subprocess, sys, tempfile, socket, sqlite3, zipfile, hashlib, importlib.util, shutil, json
 def blocked(*args):raise AssertionError('network attempted')
-socket.socket.connect=blocked
-here=Path(__file__).resolve().parent
+ROOT=Path(__file__).resolve().parents[1]
+here=ROOT/'skills/instagram-archive/scripts'
 spec=importlib.util.spec_from_file_location('archive',here/'archive.py')
 module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
 Archive=module.Archive
@@ -57,4 +57,20 @@ def run():
         report=checkpoint.inspect(deliver.ROOT,'testonly',True)
         assert not report['review'] and report['complete']==20 and report['remaining']==1
         print('PASS: one interruption, exact restart, no image redownload, ZIP and 20-post stop')
-if __name__=='__main__': run()
+        importer=ROOT/'skills/notion-archive-import/scripts/archive.py'
+        cmd=[sys.executable,importer,'prepare',root/'import','--archive',checks/'testonly-01.zip',
+             '--batch','SAMPLE-01','--start','1']
+        summary=json.loads(subprocess.check_output(cmd))
+        assert summary['positions']==22 and summary['counts']['照片']==21
+        assert summary['counts']['缺视频']==1
+        assert summary==json.loads(subprocess.check_output(cmd))
+        row=json.loads((root/'import/manifest.json').read_text(encoding='utf-8'))['rows'][2]
+        assert row['short']=='01-01.03' and row['order']==103
+
+class ArchiveTest(unittest.TestCase):
+    def test_resume_and_import(self):
+        from unittest.mock import patch
+        with patch.object(socket.socket,'connect',blocked):
+            run()
+
+if __name__=='__main__': unittest.main()

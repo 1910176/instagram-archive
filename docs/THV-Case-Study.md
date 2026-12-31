@@ -16,9 +16,11 @@
 | 数据核对 | 1,792 个稳定编号和卡片地址分别唯一，逐格核对队列总序与原帖短码，无错位 |
 | 本地检索 | 在“私聊转发＋麦克风”这个查询中，FTS5 将待逐条检查的记录从 1,002 条缩至 20 条，搜索耗时中位数从 92.76 ms 降至 30.06 ms |
 
-> 范围为 2026 年 12 月的归档快照。199 帖是冻结队列中的可见内容，不代表账号全部历史。统计按原帖中的媒体位置计数，重复发布的同一张照片可以有多个位置。文中的真实案例链接到公开原帖。示例包使用合成记录，不附真实照片、私人工作区地址或完整检索库。
+> 范围为 2026 年 12 月的归档快照。199 帖是冻结队列中的可见内容，不代表账号全部历史。统计按原帖中的媒体位置计数，重复发布的同一张照片可以有多个位置。文中的真实案例链接到公开原帖。仓库示例使用合成记录，不附真实照片、私人工作区地址或完整检索库。
 
 先看[三个剧情选图案例](#从剧情到选图)，或直接跳到[合成示例](#8-试运行合成示例)。示例仅依赖 Python 标准库。
+
+[返回项目首页](../README.md) · [采集](../skills/instagram-archive/SKILL.md) · [导入](../skills/notion-archive-import/SKILL.md) · [视觉分析与标注](../skills/visual-material-annotation/SKILL.md)
 
 ## 1. 项目是怎么演进的
 
@@ -72,7 +74,7 @@ flowchart TD
 | 逐图登记 | 保存文件路径、原始页序、媒体类型和 SHA-256。在恢复时比对已有记录与文件，避免重复下载 |
 | 恢复与复核 | 同一进度库只允许一个写入任务。重开后先查断点，核对媒体序列、发布时间和配文是否变化，对冲突项暂停处理 |
 | 图文输出 | 原文保留换行、符号和 emoji，中文译文单列。生成单帖阅读卡、离线 HTML 图册、JSONL 与 CSV 清单 |
-| 验收与交付 | 检查编号、图序、缺图、图片解码、哈希与 ZIP CRC。代码和轻量清单由 Git 管理，原版 ZIP 与验收 JSON 按批次用 GitHub Releases 交付 |
+| 验收与交付 | 检查编号、图序、缺图、图片解码、哈希与 ZIP CRC。代码和轻量清单由 Git 管理，原版 ZIP 与验收 JSON 按批次用公开的 GitHub Releases 交付 |
 
 我把操作顺序写进 `instagram-archive` Skill。它规定“只查进度”时读什么、怎样判定需要恢复、什么时候停止、怎样验收交付。脚本负责维护状态和校验。这样换一个执行环境后，接手者可以先检查实际记录，不用从聊天里猜上一次做到了哪里。
 
@@ -208,7 +210,7 @@ flowchart TD
 
 ### 从剧情到选图
 
-下面三段剧情均为虚构，检索数字来自同一份 1,608 张候选的真实快照。助手根据上下文决定要不要找图，把情节转成参数。Python 脚本返回编号、描述、匹配依据和图卡地址。最后由助手打开原图，决定采用哪一张、插在哪里，或者放弃配图。
+下列命令以本地的 `THV-Search.sqlite` 为输入。公开仓库只提供[合成示例](../examples/scenarios.md)。下面三段剧情均为虚构，检索数字来自同一份 1,608 张候选的真实快照。助手根据上下文决定要不要找图，把情节转成参数。Python 脚本返回编号、描述、匹配依据和图卡地址。最后由助手打开原图，决定采用哪一张、插在哪里，或者放弃配图。
 
 每例的“查看原图”链接都指向公开原帖的对应轮播位置。Instagram 可能需要登录，若打开后回到首格，可按标注的格数翻到对应照片。以下命令使用完整图库，第 8 节另有可以离线运行的合成示例。
 
@@ -219,7 +221,7 @@ flowchart TD
 **触发点**是叙述视角落在身旁的人脸上。前文已经写过他穿短袖、戴浅色帽子。这里需要一个从旁边看到的夜间镜头，无需安排角色掏出手机。
 
 ```bash
-python3 THV-Search.py --db THV-Search.sqlite search \
+python3 retrieval/search.py --db THV-Search.sqlite search \
   --scene 街头 --tag 夜景 --channel 叙事插图 \
   --q "路灯 散步 街道" --mood 安静 --mood 电影感 \
   --exclude-text "军装 迷彩" --limit 5
@@ -239,7 +241,7 @@ python3 THV-Search.py --db THV-Search.sqlite search \
 **触发点**是他有理由随手拍张照片证明自己醒着。这里要求本人自拍，优先匹配早安互动。若只搜“卧室”，可能错过没有标注具体房间的近照。
 
 ```bash
-python3 THV-Search.py --db THV-Search.sqlite search \
+python3 retrieval/search.py --db THV-Search.sqlite search \
   --channel 私聊随拍 --view 自拍 --interaction 道早安 \
   --q "头发 睡醒" --limit 5
 ```
@@ -255,7 +257,7 @@ python3 THV-Search.py --db THV-Search.sqlite search \
 **触发点**是一个有明确物件、仍有发挥空间的请求。两人此前一直在开玩笑，所以我把“逗弄”设为排序偏好。第一次检索只给“墨镜”这个物件词，保留自拍和拍眼前物品两种可能。
 
 ```bash
-python3 THV-Search.py --db THV-Search.sqlite search \
+python3 retrieval/search.py --db THV-Search.sqlite search \
   --channel 私聊随拍 --q "墨镜" --interaction 逗弄 --limit 5
 ```
 
@@ -280,19 +282,19 @@ python3 THV-Search.py --db THV-Search.sqlite search \
 
 第 1 批是沿用的历史归档，未见单独的验收 JSON。第 2–5 批保留早期报告。第 6–10 批有独立验收记录，交付时已核过五个 ZIP 及五个报告附件的大小和摘要。这次复盘又把仓库中的 199 条队列、前五批分帖清单、后五批总序映射与检索快照做了交叉检查。
 
-| 批次 | 原帖 | 媒体位置 | 照片 | 缺视频 | 仅封面 | 常规候选 |
-|---|---:|---:|---:|---:|---:|---:|
-| 01 | 20 | 236 | 226 | 6 | 4 | 225 |
-| 02 | 20 | 315 | 278 | 37 | 0 | 278 |
-| 03 | 20 | 312 | 281 | 31 | 0 | 281 |
-| 04 | 20 | 324 | 288 | 36 | 0 | 288 |
-| 05 | 20 | 169 | 155 | 14 | 0 | 155 |
-| 06 | 20 | 121 | 102 | 19 | 0 | 102 |
-| 07 | 20 | 133 | 118 | 15 | 0 | 118 |
-| 08 | 20 | 89 | 78 | 11 | 0 | 78 |
-| 09 | 20 | 52 | 45 | 7 | 0 | 45 |
-| 10 | 19 | 41 | 38 | 3 | 0 | 38 |
-| **合计** | **199** | **1,792** | **1,609** | **179** | **4** | **1,608** |
+| 批次与公开 Release | 队列总序 | 原帖 | 媒体位置 | 照片 | 缺视频 | 仅封面 | 常规候选 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| [thv-01](https://github.com/1910176/visual-archive-search/releases/tag/thv-01) | 1–20 | 20 | 236 | 226 | 6 | 4 | 225 |
+| [thv-02](https://github.com/1910176/visual-archive-search/releases/tag/thv-02) | 21–40 | 20 | 315 | 278 | 37 | 0 | 278 |
+| [thv-03](https://github.com/1910176/visual-archive-search/releases/tag/thv-03) | 41–60 | 20 | 312 | 281 | 31 | 0 | 281 |
+| [thv-04](https://github.com/1910176/visual-archive-search/releases/tag/thv-04) | 61–80 | 20 | 324 | 288 | 36 | 0 | 288 |
+| [thv-05](https://github.com/1910176/visual-archive-search/releases/tag/thv-05) | 81–100 | 20 | 169 | 155 | 14 | 0 | 155 |
+| [thv-06](https://github.com/1910176/visual-archive-search/releases/tag/thv-06) | 101–120 | 20 | 121 | 102 | 19 | 0 | 102 |
+| [thv-07](https://github.com/1910176/visual-archive-search/releases/tag/thv-07) | 121–140 | 20 | 133 | 118 | 15 | 0 | 118 |
+| [thv-08](https://github.com/1910176/visual-archive-search/releases/tag/thv-08) | 141–160 | 20 | 89 | 78 | 11 | 0 | 78 |
+| [thv-09](https://github.com/1910176/visual-archive-search/releases/tag/thv-09) | 161–180 | 20 | 52 | 45 | 7 | 0 | 45 |
+| [thv-10](https://github.com/1910176/visual-archive-search/releases/tag/thv-10) | 181–199 | 19 | 41 | 38 | 3 | 0 | 38 |
+| **合计** | **1–199** | **199** | **1,792** | **1,609** | **179** | **4** | **1,608** |
 
 视频合计占 183 格，只有其中 4 格有静态封面。16 帖没有静态照片，仍在原帖清单里。1 张留档照片不参与常规检索。按此口径，1,792 条记录中有 184 条不进入选图结果。
 
@@ -345,22 +347,22 @@ python3 THV-Search.py --db THV-Search.sqlite search \
 
 ## 8. 试运行合成示例
 
-配套示例包提供一份可独立运行的检索实现和 12 条虚构的媒体记录。无需登录、联网或安装第三方 Python 包。在解压目录执行以下命令，建议使用 Python 3.12。Windows 可将 `python3` 换成 `py -3`。
+[检索程序](../retrieval/search.py)可以直接读取 [12 条虚构的媒体记录](../examples/sample.json)。无需登录、联网或安装第三方 Python 包。在仓库根目录执行以下命令，建议使用 Python 3.12。Windows 可将 `python3` 换成 `py -3`。
 
 ```bash
-python3 demo/test_demo.py
-python3 demo/search.py build demo/sample.json
-python3 demo/search.py stats
-python3 demo/search.py search --channel 私聊随拍 --view 自拍 --interaction 道早安 --q "头发 睡醒"
-python3 demo/search.py search --channel 私聊随拍 --q "墨镜" --interaction 逗弄
-python3 demo/search.py search --scene 街头 --tag 夜景 --q "路灯 散步 街道"
-python3 demo/search.py search --scene 街头 --tag 夜景 --q "路灯 散步 街道" --exclude-text "军装 迷彩"
-python3 demo/search.py search --group-of IG-Sample01-03 --exclude-id IG-Sample01-04
+python3 tests/test_search.py
+python3 retrieval/search.py build examples/sample.json
+python3 retrieval/search.py stats
+python3 retrieval/search.py search --channel 私聊随拍 --view 自拍 --interaction 道早安 --q "头发 睡醒"
+python3 retrieval/search.py search --channel 私聊随拍 --q "墨镜" --interaction 逗弄
+python3 retrieval/search.py search --scene 街头 --tag 夜景 --q "路灯 散步 街道"
+python3 retrieval/search.py search --scene 街头 --tag 夜景 --q "路灯 散步 街道" --exclude-text "军装 迷彩"
+python3 retrieval/search.py search --group-of IG-Sample01-03 --exclude-id IG-Sample01-04
 ```
 
-示例应得到 12 格、9 条合格候选。早安场景返回 `IG-Sample03-01`，墨镜场景返回 `IG-Sample05-01`。合成记录把试戴者换成了玩具兔。添加排除词后，首条迷彩记录消失。最后一条命令只返回 `IG-Sample01-05`，因为同组的第 3 格是参照图，第 4 格已用过。运行 `python3 demo/search.py search --channel 私聊随拍 --view 他拍` 可观察零结果。
+示例应得到 12 格、9 条合格候选。早安场景返回 `IG-Sample03-01`，墨镜场景返回 `IG-Sample05-01`。合成记录把试戴者换成了玩具兔。添加排除词后，首条迷彩记录消失。最后一条命令只返回 `IG-Sample01-05`，因为同组的第 3 格是参照图，第 4 格已用过。运行 `python3 retrieval/search.py search --channel 私聊随拍 --view 他拍` 可观察零结果。
 
-示例使用与实际版本相同的搜索函数，替换了私有数据源、链接校验和批次范围。`benchmarks/` 收录测试脚本与真实快照的汇总结果。公开示例可以验证逻辑，不能用 12 条虚构记录复现完整图库的绝对耗时。
+示例与实际快照共用搜索函数，使用合成链接与独立批次。[benchmarks/](../benchmarks/) 收录测试脚本与真实快照的汇总结果。公开示例可以验证逻辑，不能用 12 条虚构记录复现完整图库的绝对耗时。
 
 ## 9. 后续维护与评估
 

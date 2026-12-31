@@ -85,7 +85,7 @@ def inspect(root, user, deep=False):
         report = d/('%s-%02d.verify.json'%(user,n))
         status = '未完成'
         if all(r['status']=='remote' for r in group):
-            account=Path(__file__).resolve().parents[1]/'accounts'/user
+            account=Path(__file__).resolve().parents[3]/'accounts'/user
             docs=load(account/'batches'/('%02d'%n)/'posts.json')
             need([(p['grid_position'],p['id']) for p in docs]==[(r['pos'],r['id']) for r in group],'历史索引不符')
             photos[n]=sum(p['image_count'] for p in docs)

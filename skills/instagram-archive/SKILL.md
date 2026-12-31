@@ -3,15 +3,23 @@ name: instagram-archive
 description: 为指定 Instagram 账号建立独立图文归档，发现公开历史链接、去重入队、按批采集静态照片、恢复断点、校译配文及离线验证原版 ZIP。可仅查询进度，不自动采集。
 ---
 
-## @thv 私有仓库专用
-优先读 README.md。没有数据库时只查进度直接读 accounts/thv，用户明确要求接续时才按 README 使用 restore 重建轻量库。不要为 thv 使用 init 或新库 add 替代 restore。已完成历史记录 remote 仅说明原端已归档，不能声称本次复验。只在一个环境续采。
-**按批自动发布**：只在本仓库的 @thv 新批完成校译、验收报告写入 DATA、checkpoint 无 review 或 deferred 且用户未禁止发布时，作为交付最后一步运行 python scripts/publish.py N --data DATA --publish。N 是当前已验收批号，DATA 是持久目录下 data/ig-thv 的绝对路径。只有 Release 附件及远端提交均核对成功才报发布完成；失败保留本地成果，停止并报告。不得发布到其他目标或自动启动下一批。离线检查、单独验包和单独校译不发布。
+# Instagram 图文归档
+
+将公开帖归档到指定账号的独立目录。每批最多 20 帖，保留视频页位、原图序和出处。采集、校译和交付的详细步骤见[操作规程](references/operations.md)。
+
+## 已有项目与公开交付
+
+- 在本仓库接续 `@thv` 时，先读[恢复清单](../../accounts/thv/progress.json)。查进度无需建库。用户要求接续且本地没有数据库时，按操作规程执行 `restore`。已有库不得重复初始化。历史状态 `remote` 表示先前已归档，未重新验证远端文件。
+- 用户启动本项目的新批次后，除非明确要求不发布，完成校译、验收和断点复核即按操作规程自动发布到 [1910176/visual-archive-search](https://github.com/1910176/visual-archive-search) 的 **public Releases**。仅发布当批可公开分发的原版 ZIP、验收 JSON 和轻量恢复清单。附件与远端提交均核实后才报告成功。
+- 查询、恢复、离线测试、单项校译或验包不触发发布。其他账号不使用此发布目标。任何冲突保留本地结果，停止并报告。交付完成后不自动启动下一批。
 
 ## 运行条件
+
 这是程序型技能，需能执行 Python 3.12、访问持久化目录；联网步骤还需允许访问 Instagram。若宿主只能读文档，明确说明不能执行，不虚报进度。禁止读取凭据或自动登录。只处理用户有权归档的内容。
-从本技能根目录运行，所有命令需指定账号（小写，不含 @），未指定先询问。默认数据根目录是当前工作目录下的 ig-workspace；推荐事先设置环境变量 IG_ARCHIVE_ROOT 为独立、持久、可写的绝对路径，后续每次保持一致。不要把旧版继承库直接当新库。依赖安装及首次建库见 [操作规程](references/operations.md)。
+从本技能根目录运行，采集和断点命令需指定账号（小写，不含 @），未指定先询问。默认数据根目录是当前工作目录下的 ig-workspace；推荐事先设置环境变量 IG_ARCHIVE_ROOT 为独立、持久、可写的绝对路径，后续每次保持一致。不要把旧版继承库直接当新库。依赖安装及首次建库见 [操作规程](references/operations.md)。
 
 ## 默认只读
+
 将 USERNAME 替换为目标账号。只查进度不安装依赖、不运行自测、不建库。
 ```sh
 python -B -I -X utf8 scripts/checkpoint.py --account USERNAME

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Public demo. Synthetic records only. The search function is unchanged.
+"""Build and query a local archive from a Notion snapshot or the synthetic sample.
 Python 3.9+; no third-party packages; SQLite FTS5 trigram if available.
 """
 import argparse
@@ -16,11 +16,8 @@ import time
 import unicodedata
 
 VERSION = "1.0"
-SOURCE = "synthetic"
-VIEW = "demo"
-GALLERY = "https://example.invalid/gallery"
 HERE = Path(__file__).resolve().parent
-DEFAULT_DB = HERE / "demo.sqlite"
+DEFAULT_DB = HERE / "archive-search.sqlite"
 TAG_FIELDS = {"scene_tag":"场景标签", "mood":"视觉氛围",
               "interaction":"互动情境", "channel":"可用方式"}
 FIELDS = {
@@ -34,7 +31,7 @@ FIELDS = {
 }
 CHANNELS = ["私聊随拍","私聊转发","动态","叙事插图"]
 FRESH_VIEW = {"自拍","镜中","眼前"}
-BATCHES = {"DEMO-01"}
+
 
 def val(x):
     return str(x or "").strip()
@@ -67,8 +64,9 @@ def normalize(row):
     d["close_look"] = int(row.get("细看") in (True,"__YES__",1))
     if not d["stable_id"] or not d["notion_url"] or not d["batch"] or not d["post_shortcode"]:
         raise ValueError("Missing stable ID, card URL, batch or post shortcode")
-    if not d["notion_url"].startswith(("https://example.invalid/",)):
-        raise ValueError("Use synthetic example.invalid links for this demo")
+    if not d["notion_url"].startswith(("https://example.invalid/", "https://app.notion.com/",
+                                       "https://www.notion.so/", "https://notion.so/")):
+        raise ValueError("Expected a Notion card URL or synthetic example.invalid link")
     d["has_image"] = int(bool(row["has_image"])) if "has_image" in row else int(bool(as_list(row.get("图片"))))
     for kind, key in TAG_FIELDS.items():
         d[kind] = as_list(row.get(key))
@@ -120,32 +118,35 @@ def build(snapshot, db, markdown=None, expect_count=None, allow_partial=False, a
             raise ValueError(f"Duplicate {key} in snapshot")
     if len({(r["batch"],r["sequence"]) for r in rows})!=len(rows):
         raise ValueError("Duplicate batch/sequence")
-    if not allow_partial and not BATCHES.issubset({r["batch"] for r in rows}):
-        raise ValueError("Expected DEMO-01")
+    if not rows:
+        raise ValueError("Empty snapshot")
+    expected=meta.get("expected_batches", [])
+    if not isinstance(expected,list) or any(not isinstance(b,str) for b in expected):
+        raise ValueError("expected_batches must be an array of batch names")
+    present={r["batch"] for r in rows}
+    if not allow_partial and set(expected)-present:
+        raise ValueError("Missing declared batch")
+    synthetic={r["notion_url"].startswith("https://example.invalid/") for r in rows}
+    if len(synthetic)!=1:
+        raise ValueError("Cannot mix sample and Notion rows")
+    source="synthetic" if True in synthetic else "notion"
     rows.sort(key=lambda r:(r["batch"],r["sequence"],r["stable_id"]))
     dest=Path(db).resolve(); dest.parent.mkdir(parents=True,exist_ok=True)
     if dest.exists() and not allow_shrink:
         with read_conn(dest) as old:
+            old_source=old.execute("SELECT value FROM metadata WHERE key='source'").fetchone()
+            if old_source and (old_source[0]=="synthetic")!=(source=="synthetic"):
+                raise ValueError("Choose a separate --db for sample and Notion snapshots")
+            if not allow_partial and {r[0] for r in old.execute("SELECT DISTINCT batch FROM materials")}-present:
+                raise ValueError("Snapshot dropped a previous batch")
             previous=old.execute("SELECT count(*) FROM materials").fetchone()[0]
             if len(rows)<previous:
                 raise ValueError(f"Snapshot shrank from {previous} to {len(rows)}; verify before using --allow-shrink")
     # Build into a temporary database; never leave an incomplete replacement.
-    fd,tmp=tempfile.mkstemp(prefix=".thv-build-",suffix=".sqlite",dir=dest.parent);os.close(fd)
+    fd,tmp=tempfile.mkstemp(prefix=".archive-build-",suffix=".sqlite",dir=dest.parent);os.close(fd)
     c=sqlite3.connect(tmp)
     try:
-        text_cols=[k for k in FIELDS if k not in ("sequence","close_look")]+["source_stable_id","source_post_shortcode"]
-        c.executescript("PRAGMA foreign_keys=ON; PRAGMA journal_mode=DELETE;"
-           "CREATE TABLE metadata(key TEXT PRIMARY KEY, value TEXT NOT NULL);"
-           "CREATE TABLE materials(id INTEGER PRIMARY KEY,"+
-           ",".join(f"{k} TEXT NOT NULL"+(" UNIQUE" if k in ("stable_id","notion_url") else "") for k in text_cols)+
-           ", sequence INTEGER NOT NULL, close_look INTEGER NOT NULL, has_image INTEGER NOT NULL,"
-           " index_tier TEXT NOT NULL, eligible INTEGER NOT NULL, UNIQUE(batch,sequence));"
-           "CREATE TABLE tags(material_id INTEGER REFERENCES materials(id), kind TEXT NOT NULL, tag TEXT NOT NULL,"
-           " PRIMARY KEY(material_id,kind,tag)) WITHOUT ROWID;"
-           "CREATE INDEX tags_lookup ON tags(kind,tag,material_id);"
-           "CREATE INDEX materials_scene ON materials(eligible,scene,viewpoint);"
-           "CREATE INDEX materials_group ON materials(continuity_group);"
-           "CREATE INDEX materials_post ON materials(post_shortcode,sequence);")
+        c.executescript((HERE / "schema.sql").read_text(encoding="utf-8"))
         fts=True
         try:
             c.execute("CREATE VIRTUAL TABLE search_fts USING fts5(search_text, content='', tokenize='trigram')")
@@ -164,7 +165,7 @@ def build(snapshot, db, markdown=None, expect_count=None, allow_partial=False, a
                 c.execute("INSERT INTO search_fts(rowid,search_text) VALUES(?,?)",(rid,doc))
         stamp=meta.get("exported_at") or dt.datetime.now(dt.timezone.utc).isoformat()
         source_hash=hashlib.sha256(json.dumps(raw,ensure_ascii=False,sort_keys=True,separators=(",",":")).encode()).hexdigest()
-        c.executemany("INSERT INTO metadata VALUES(?,?)",{"schema_version":VERSION,"source":SOURCE,"source_view":VIEW,
+        c.executemany("INSERT INTO metadata VALUES(?,?)",{"schema_version":VERSION,"source":source,"source_view":val(meta.get("source_view")),
           "source_snapshot_utc":stamp,"row_count":str(len(rows)),"snapshot_sha256":source_hash,
           "fts5_trigram":str(int(fts)),"complete_snapshot":str(int(not allow_partial))}.items())
         c.commit()
@@ -334,11 +335,11 @@ def write_markdown(db,path):
     with read_conn(db) as c:
         rows=list(c.execute("SELECT * FROM materials WHERE eligible=1 ORDER BY batch,sequence"))
         tags=get_tags(c,[r["id"] for r in rows])
-        lines=["# THV-Search｜轻量图库检索备选索引","",
+        lines=["# 视觉素材检索索引","",
               f"快照：{report['metadata']['source_snapshot_utc']}｜{report['total']} 格，{report['photos']} 张照片，{report['candidates']} 个常规检索候选。",
-              f"合成数据，无真实图片或链接。缺视频、仅封面、留档及未完整标注的照片不进入下列候选列表，完整记录保存在 SQLite。",
+              f"缺视频、仅封面、留档及未完整标注的照片不进入下列候选列表，完整记录保存在 SQLite。",
               "", "## 使用说明",
-              "- 仅叙事确有配图机会时检索。优先 demo.sqlite + search.py；无法使用 Python/SQLite 时，在本文件按关键词、场景、视角、用途和同场景组搜索，不必通读。",
+              "- 仅叙事确有配图机会时检索。优先 archive-search.sqlite + search.py；无法使用 Python/SQLite 时，在本文件按关键词、场景、视角、用途和同场景组搜索，不必通读。",
               "- 先按场景、用途、连续性和视角硬筛，再按氛围与关键词排序。打开候选的 Notion 卡片核对实际图片；不修改原图、不虚构画面。短期重复用图通过稳定 ID 排除。",
               "- 首批缺少明确分析状态的完整字段标注以“旧版”区分，不等同于源库已标记完成。未核实相片视角不能当作即时自拍。",
               "- 标签缩写：随＝私聊随拍，转＝私聊转发，动＝动态，叙＝叙事插图。",
